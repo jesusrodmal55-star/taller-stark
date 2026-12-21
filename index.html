@@ -866,7 +866,7 @@ function drawLog(){
   if (!lines.length) lines.push("Usa el taller 45 min y al final toca Terminar sesión.");
   const mins = Math.round((performance.now() - sessStart)/60000);
   lines.push("!Sesión actual: " + mins + " min");
-  card(logP, {head:"Bitácora · Fase 0 (validar)", title:v.short, ts:30, lines, ls:22, edge: v.ok ? "#ffb238" : null});
+  card(logP, {head:"Bitácora · Fase 0 (validar)", title:v.short, ts:30, lines, ls:26, edge: v.ok ? "#ffb238" : null});
 }
 const logBtns = row(BX, 1.64, BZ, BRY, 0, [
   [() => S.step ? Q[S.step - 1].o[0] : "Terminar sesión", () => answer(0)],
@@ -893,7 +893,7 @@ const renBox = place(plane(.62, .32), 1.45, 1.9, -1.45, RRY);
 orb.userData.on = () => { S.renLive = ""; S.ren = (S.ren + 1) % REN.length; };
 renBox.userData.on = orb.userData.on; hits.push(orb, renBox);
 function drawRen(){ card(renBox, {head: Vault.on() ? "Ren · Claude" : "Ren · consejos (simulado)", title: S.renLive || REN[S.ren](), ts: S.renLive ? 26 : 31}); }
-row(1.45, 1.66, -1.45, RRY, 0, [
+const renBtns = row(1.45, 1.66, -1.45, RRY, 0, [
   [() => audio.on ? "Sonido: sí" : "Sonido: no", () => toggleSound()],
   [() => REC.on ? "Enviar" : "Hablar", () => talk()]
 ], .24, .26);
@@ -901,7 +901,7 @@ row(1.45, 1.66, -1.45, RRY, 0, [
 // ================= Zona 2: Galería de proyectos (izquierda) =================
 // Cada nota de proyecto es una esfera de luz en fila, como trofeos.
 // Al agarrarla crece hasta envolverte y entras a su cuarto.
-hub.add(label("Galería de proyectos", -1.85, 1.95, .15, Math.PI/2));
+const galLabel = label("Galería de proyectos", -1.85, 1.95, .15, Math.PI/2); hub.add(galLabel);
 const hex = c => "#" + c.toString(16).padStart(6, "0");
 const shelfMat = new THREE.MeshStandardMaterial({color:0x101a22, metalness:.8, roughness:.35});
 const plinth = new THREE.Mesh(new THREE.BoxGeometry(.42, .9, 2.7), shelfMat); plinth.position.set(-1.95, .45, .15); hub.add(plinth);
@@ -938,7 +938,7 @@ function updateOrbs(dt, now){
   orbs.forEach((o, i) => {
     if (TR.orb === o) return;
     const hot = hovered.some(h => h?.userData.orb === i), goal = hot ? 1.3 : 1;
-    o.s += (goal - o.s)*Math.min(1, dt*10); o.g.scale.setScalar(o.s);
+    o.s += (goal - o.s)*Math.min(1, dt*10); o.g.scale.setScalar(o.s*Escala.factorEsfera());
     if (!reduce && !o.paused){ o.shell.rotation.y += dt*.5; o.shell.rotation.x += dt*.2; o.core.position.y = Math.sin(now/900 + o.phase)*.01; }
   });
 }
@@ -976,7 +976,7 @@ buildOrbs();
 }
 
 // ================= Zona 3: Referencias (derecha) =================
-label("Referencias", 2.1, 2.1, -.1, -Math.PI/2);
+const refLabel = label("Referencias", 2.1, 2.1, -.1, -Math.PI/2);
 const refs = [
   {t:"Paleta Tantito", draw:(g, W, H) => { ["#f3e7d3","#c98b4b","#5b3a24","#2f4b3a","#e8b04a"].forEach((c, i) => { g.fillStyle = c; g.fillRect(24 + i*(W-48)/5, 90, (W-48)/5 - 6, H-150); }); }},
   {t:"Boceto botella", draw:(g, W, H) => { g.strokeStyle = "#33e6d6"; g.lineWidth = 5; g.beginPath(); const cx = W/2; g.moveTo(cx-20, 90); g.lineTo(cx-20, 150); g.quadraticCurveTo(cx-90, 190, cx-90, 260); g.lineTo(cx-90, H-50); g.lineTo(cx+90, H-50); g.lineTo(cx+90, 260); g.quadraticCurveTo(cx+90, 190, cx+20, 150); g.lineTo(cx+20, 90); g.closePath(); g.stroke(); g.fillStyle = "rgba(255,178,56,.85)"; g.fillRect(cx-70, 300, 140, 90); }},
@@ -1026,7 +1026,7 @@ function drawBig(){
 }
 
 // ================= Zona 4: Arena de ventas (atrás) =================
-label("Arena de ventas", 0, 2.25, 1.95, Math.PI);
+const arenaLabel = label("Arena de ventas", 0, 2.25, 1.95, Math.PI);
 const client = new THREE.Group(); client.position.set(0, 0, 1.95); scene.add(client);
 const wm = new THREE.MeshBasicMaterial({color:0x33e6d6, wireframe:true, transparent:true, opacity:.4});
 const body = new THREE.Mesh(new THREE.CylinderGeometry(.2, .24, .95, 14, 3), wm); body.position.y = 1.0; client.add(body);
@@ -1040,7 +1040,7 @@ function drawSales(){
   if (S.pitch > 0){ const s = Math.ceil(S.pitch); card(tip, {head:"Pitch de 60 s · habla en voz alta", title:"0:" + String(s).padStart(2, "0"), ts:90, bar:1 - S.pitch/PITCH, edge:"#ffb238"}); }
   else card(tip, S.showAns ? {head:"Respuesta sugerida", title:a, ts:25} : {head:"Tu turno", title:"Respóndele en voz alta. Luego toca Ver respuesta.", ts:28, dim:true});
 }
-row(0, 1.2, 1.4, Math.PI, -.4, [
+const arenaBtns = row(0, 1.2, 1.4, Math.PI, -.4, [
   ["Ver respuesta", () => { S.showAns = true; S.pitch = 0; }],
   ["Otra objeción", () => { S.obj = (S.obj + 1) % OBJ.length; S.showAns = false; }],
   [() => S.pitch > 0 ? "Parar pitch" : "Pitch 60 s", () => { S.pitch = S.pitch > 0 ? 0 : PITCH; }],
@@ -1061,7 +1061,7 @@ const Escritorio = (() => {
   const NOMBRE = {nota:"Nota", pendientes:"Pendientes", referencias:"Referencias", flujo:"Flujos de trabajo", enfoque:"Enfoque", foto:"Referencia"};
   const grupo = new THREE.Group(); hub.add(grupo);
   const arco = new THREE.Group(); grupo.add(arco);
-  let altura = lsGet("tallerAltura", 1.32); arco.position.y = altura;
+  let altura = 1.33, esc = 1, radio = R; arco.position.y = altura;   // los fija escalar()
   let distrib = lsGet("tallerDistrib", 5), proyIdx = -1, filtro = "proyecto", flujoIdx = 0, foto = null;
   const proy = () => PROJ[proyIdx >= 0 && proyIdx < PROJ.length ? proyIdx : S.active] || PROJ[0];
 
@@ -1099,14 +1099,14 @@ const Escritorio = (() => {
     mesh.position.set(0, d.y, -R); piv.add(mesh);
     const marco = new THREE.Mesh(curva(d.w + .022, d.h + .022, R + .006), matMarco); marco.position.set(0, d.y, -R - .006); piv.add(marco);
     const tras = new THREE.Mesh(new THREE.BoxGeometry(d.w*.5, d.h*.5, .03), matMarco); tras.position.set(0, d.y, -R - .03); piv.add(tras);
-    const s = {i, d, W, H, c, g:c.getContext("2d"), tex, mesh, piv, app:(guardadas && guardadas[i]) || d.app, zonas:[], scroll:0, maxScroll:0};
+    const s = {i, d, W, H, c, g:c.getContext("2d"), tex, mesh, marco, tras, piv, app:(guardadas && guardadas[i]) || d.app, zonas:[], scroll:0, maxScroll:0};
     mesh.userData.on = hit => tocar(s, hit); mesh.userData.pantalla = s; hits.push(mesh);
     return s;
   });
   // brazos de monitor hacia la mesa
   const brazos = pantallas.map(s => { if (s.d.y > .2) return null;
     const b = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1, 10), matBrazo); s.piv.add(b); return b; });
-  function colocarBrazos(){ pantallas.forEach((s, k) => { const b = brazos[k]; if (!b) return; const top = s.d.y - s.d.h*.25, bottom = .76 - altura; b.scale.y = Math.max(.05, top - bottom); b.position.set(0, (top + bottom)/2, -R - .05); }); }
+  function colocarBrazos(){ pantallas.forEach((s, k) => { const b = brazos[k]; if (!b) return; const top = (s.d.y - s.d.h*.25)*esc, bottom = .76 - altura; b.scale.y = Math.max(.05, top - bottom); b.position.set(0, (top + bottom)/2, -radio - .05); }); }
 
   function aplicarDistrib(){ pantallas.forEach(s => { s.piv.visible = s.d.en.includes(distrib); }); colocarBrazos(); }
   function guardarApps(){ lsSet("tallerPantallas", pantallas.map(s => s.app === "foto" ? "referencias" : s.app)); }
@@ -1411,16 +1411,19 @@ const Escritorio = (() => {
     g.fillStyle = t.ambar ? AMBER : SUB; g.font = fB(600, 30); g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText(typeof t.etiqueta === "function" ? t.etiqueta() : t.etiqueta, W/2, H/2 + 2); t.tex.needsUpdate = true; }); }
   tecla(-.5, -.38, .16, () => "Pantallas: " + distrib, () => { distrib = distrib === 5 ? 1 : distrib === 1 ? 3 : 5; lsSet("tallerDistrib", distrib); aplicarDistrib(); });
-  tecla(-.31, -.38, .14, "Mi altura", () => ajustarAltura());
+  tecla(-.31, -.38, .14, "Mi altura", () => Escala.medir(true));
+  tecla(.135, -.38, .15, () => "Tamaño " + Math.round(esc*100) + "%", () => Escala.siguiente());
   tecla(.3, -.38, .07, "‹", () => cambiarProy(-1));
   tecla(.39, -.38, .1, () => ajusta(document.createElement("canvas").getContext("2d"), proy().name, 999).slice(0, 10), () => { proyIdx = -1; });
   tecla(.5, -.38, .07, "›", () => cambiarProy(1));
   tecla(-.09, -.38, .2, () => S.running ? "Pausar enfoque" : "Iniciar enfoque", () => { S.running = !S.running; }, true);
   function cambiarProy(d){ const i = proyIdx >= 0 ? proyIdx : S.active; proyIdx = (i + d + PROJ.length) % PROJ.length; pantallas.forEach(s => s.scroll = 0); }
-  function ajustarAltura(){
-    const v = new THREE.Vector3(); (renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera).getWorldPosition(v);
-    altura = Math.max(1.0, Math.min(1.7, v.y - .2)); arco.position.y = altura; lsSet("tallerAltura", altura); colocarBrazos();
-    flash("Pantallas a tu altura (" + altura.toFixed(2) + " m).");
+  // tamaño y altura los manda Escala: pantallas más chicas, un poco más cerca y al nivel de los ojos
+  function escalar(k, ojo){
+    esc = k; altura = Math.max(.95, Math.min(1.6, ojo - .27)); arco.position.y = altura; const r = R*(.5 + .5*k);
+    pantallas.forEach(s => { s.piv.rotation.y = -s.d.ang*(k*R/r)*Math.PI/180;
+      [[s.mesh, 0], [s.marco, .006], [s.tras, .03]].forEach(([m, z]) => { m.scale.setScalar(k); m.position.set(0, s.d.y*k, -r - z); }); });
+    radio = r; colocarBrazos(); dibujarTeclas();
   }
 
   // ---------- Reloj de muñeca: hora, fps y enfoque ----------
@@ -1434,9 +1437,13 @@ const Escritorio = (() => {
   })();
   for (let i = 0; i < 2; i++){
     const grip = renderer.xr.getControllerGrip(i); scene.add(grip);
-    grip.addEventListener("connected", e => { if (e.data.handedness === "left"){ reloj.grip = grip; grip.add(reloj.w);
-      reloj.w.position.set(0, -.02, .1); reloj.w.rotation.set(-Math.PI/2 + .35, 0, 0); } });
-    grip.addEventListener("disconnected", () => { if (reloj.grip === grip){ grip.remove(reloj.w); reloj.grip = null; } });
+    const mano = renderer.xr.getHand(i), muneca = new THREE.Group(); muneca.visible = false; scene.add(muneca);   // sin control: el reloj va en la muñeca real
+    grip.addEventListener("connected", e => { if (e.data.handedness !== "left") return;
+      if (e.data.hand){ reloj.grip = muneca; reloj.mano = mano; muneca.add(reloj.w); reloj.m.position.z = .03;
+        reloj.w.position.set(0, 0, .035); reloj.w.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0))); }   // carátula sobre el dorso, texto hacia los dedos
+      else { reloj.grip = grip; reloj.mano = null; grip.add(reloj.w); reloj.m.position.z = 0;
+        reloj.w.position.set(0, -.02, .1); reloj.w.rotation.set(-Math.PI/2 + .35, 0, 0); } });
+    grip.addEventListener("disconnected", () => { if (reloj.grip === grip || reloj.grip === muneca){ reloj.grip.remove(reloj.w); reloj.grip = reloj.mano = null; } });
   }
   function dibujarReloj(){
     const g = reloj.c.getContext("2d"), W = 360, H = 220; g.clearRect(0, 0, W, H);
@@ -1455,6 +1462,7 @@ const Escritorio = (() => {
     teclas.forEach(t => { if (t.baja > 0){ t.baja -= dt; t.g.position.y = MY - (t.baja > 0 ? .004 : 0); } });
     reloj.cuadros++; reloj.t += dt;
     if (reloj.t >= .5){ reloj.fps = Math.round(reloj.cuadros/reloj.t); reloj.cuadros = 0; reloj.t = 0; if (reloj.grip) dibujarReloj(); }
+    if (reloj.mano){ const j = reloj.mano.joints?.wrist; reloj.grip.visible = !!(j && reloj.mano.visible); if (j){ reloj.grip.position.copy(j.position); reloj.grip.quaternion.copy(j.quaternion); reloj.grip.updateMatrixWorld(true); } }
     if (reloj.grip && renderer.xr.isPresenting){   // se ve al girar la muñeca hacia ti
       renderer.xr.getCamera(camera).getWorldPosition(vC); reloj.m.getWorldPosition(vW); reloj.m.getWorldQuaternion(qW); vN.set(0, 0, 1).applyQuaternion(qW);
       reloj.m.visible = vN.dot(vC.sub(vW).normalize()) > .55;
@@ -1463,8 +1471,8 @@ const Escritorio = (() => {
     if (seg >= 1){ seg = 0; pantallas.forEach(s => { if (s.app === "enfoque") dibujar(s); }); }
     // joystick: desplazar la pantalla que apuntas
     if (renderer.xr.isPresenting && typeof hovered !== "undefined"){
-      const ses = renderer.xr.getSession(); let k = 0;
-      for (const src of ses.inputSources){ const ax = src.gamepad?.axes?.[3] || 0, h = hovered[k++]; const s = h?.userData?.pantalla;
+      const ses = renderer.xr.getSession();
+      for (const src of ses.inputSources){ const ax = src.gamepad?.axes?.[3] || 0, h = hovered[ctls.findIndex(c => c.userData.src === src)]; const s = h?.userData?.pantalla;
         if (s && Math.abs(ax) > .3){ scrollAcum += ax*dt*900; if (Math.abs(scrollAcum) > 30){ if (s.app === "referencias"){ /* por páginas */ } else { desplazar(s, scrollAcum); dibujar(s); } scrollAcum = 0; } } }
     }
   }
@@ -1491,7 +1499,10 @@ const Escritorio = (() => {
   renderer.xr.addEventListener("sessionstart", () => setTimeout(() => flash("Gira tu muñeca izquierda: hora, fps y enfoque."), 4000));
   aplicarDistrib();
   window.__esc = {dibujarTodo, actualizar, cargarAdjuntos};
-  return {dibujarTodo, actualizar, cargarAdjuntos, pantallas, grupo, tocar, teclas};
+  // arrastre con la mano (pellizco): dy en fracción de la altura de la pantalla
+  const desplazable = s => s.maxScroll > 0 && s.app !== "referencias" && s.app !== "foto";
+  const arrastrar = (s, dy) => { desplazar(s, dy*s.H); dibujar(s); };
+  return {dibujarTodo, actualizar, cargarAdjuntos, pantallas, grupo, tocar, teclas, desplazable, arrastrar, reloj, escalar};
 })();
 
 
@@ -1555,7 +1566,7 @@ const sketch = toRoom(place(plane(1.5, .85, 1024, true), 0, 1.5, -1.55)); sketch
 const lastP = toRoom(place(plane(1.5, .3, 1024), 0, 2.07, -1.555));
 function drawBoard(){
   const p = cur(), edge = hex(p.color);
-  card(board, {head:"Pizarrón · desde tu nota de Obsidian", headInk:edge, edge:"#2a3a44", fill:"rgba(10,18,22,.96)", title:p.board[0] || "Pizarrón vacío", ts:32, lines:p.board.slice(1).concat(["Dibuja aquí con el gatillo (o arrastrando con el ratón)."]), ls:22});
+  card(board, {head:"Pizarrón · desde tu nota de Obsidian", headInk:edge, edge:"#2a3a44", fill:"rgba(10,18,22,.96)", title:p.board[0] || "Pizarrón vacío", ts:32, lines:p.board.slice(1).concat(["Dibuja aquí con el dedo, pellizcando o con el gatillo (o con el ratón)."]), ls:22});
   const rem = Math.max(0, FOCUS - S.elapsed), mm = String(Math.floor(rem/60)).padStart(2, "0"), ss = String(Math.floor(rem%60)).padStart(2, "0");
   card(lastP, {head:"La última vez", headInk:edge, title:(p.last || "Sin registro todavía.") + "   ·   Enfoque " + mm + ":" + ss + (S.running ? " en curso" : ""), ts:22, edge, noCorner:true});
 }
@@ -1628,12 +1639,12 @@ const rCore = new THREE.Mesh(new THREE.SphereGeometry(.05, 14, 10), new THREE.Me
 const RRY2 = Math.atan2(-1.05, 1.2);
 const renRoom = toRoom(place(plane(.66, .4), 1.05, 1.6, -1.2, RRY2));
 let renText = "";
-function drawRenRoom(){ card(renRoom, {head: Vault.on() ? "Ren · " + cur().name : "Ren · simulado (conecta el Worker)", headInk:hex(cur().color), title: renText || "Mantén el grip y háblame, o toca un botón.", ts:26, edge:hex(cur().color)}); }
-row(1.05, 1.32, -1.2, RRY2, -.2, [
+function drawRenRoom(){ card(renRoom, {head: Vault.on() ? "Ren · " + cur().name : "Ren · simulado (conecta el Worker)", headInk:hex(cur().color), title: renText || "Junta pulgar y dedo medio (o mantén el grip) y háblame.", ts:26, edge:hex(cur().color)}); }
+const rRenBtns = row(1.05, 1.32, -1.2, RRY2, -.2, [
   [() => REC.on ? "Enviar" : "Hablar", () => talk()],
   ["¿Qué sigue?", () => askRen("¿Qué es lo siguiente que debo hacer en este proyecto, en una frase?")],
   ["Resumen", () => askRen("Resúmeme el estado de este proyecto en 2 frases.")]
-], .2, .22).forEach(toRoom);
+], .2, .22); rRenBtns.forEach(toRoom);
 
 // ---- Portal de regreso (atrás) ----
 const portal = new THREE.Group(); portal.position.set(0, 0, 1.75); toRoom(portal);
@@ -1649,7 +1660,7 @@ function drawPortal(){
   g.fillStyle = "#eaffff"; g.font = F(700, 46); g.textAlign = "center"; g.fillText("Volver al hub", W/2, W/2 + 14); g.textAlign = "start";
   pDisc.userData.t.needsUpdate = true; pRing.material.color.setHex(0x33e6d6);
 }
-toRoom(label("Salida", 0, 2.15, 1.75, Math.PI));
+const salidaLabel = toRoom(label("Salida", 0, 2.15, 1.75, Math.PI));
 
 // ---- Proyecto en pausa: decidir ----
 const pauseP = toRoom(place(plane(1.0, .4), 0, 1.55, -1.1));
@@ -1743,7 +1754,7 @@ function setZoneNames(n){ document.querySelectorAll("[data-z]").forEach((b, k) =
 function updateRoom(dt, now){
   if (CUR < 0) return;
   if (!reduce){ for (let i = 0; i < MOTES; i++){ let y = moteArr[i*3 + 1] + dt*.05*(1 + (i % 5)*.3); if (y > 3) y = 0; moteArr[i*3 + 1] = y; } moteGeo.attributes.position.needsUpdate = true;
-    rOrb.rotation.y += dt*.6; rOrb.position.y = 1.98 + Math.sin(now/700)*.03; pRing.rotation.z += dt*.3; }
+    rOrb.rotation.y += dt*.6; rOrb.position.y = .38 + Math.sin(now/700)*.03; pRing.rotation.z += dt*.3; }
 }
 
 // ================= Ren = Claude (por el Worker) =================
@@ -1780,7 +1791,7 @@ async function talk(){
         if (!r.texto) return renSay("No te escuché bien. Intenta otra vez.");
         flash("Tú: " + r.texto); askRen(r.texto);
       } catch(e){ renSay("Falló la voz (" + e.message + ")."); } };
-    REC.rec.start(); REC.on = true; renSay("Te escucho… suelta el grip o toca Enviar."); redraw();
+    REC.rec.start(); REC.on = true; renSay("Te escucho… suelta para enviar, o toca Enviar."); redraw();
   } catch(e){ renSay("El micrófono no está disponible aquí (" + e.name + ")."); }
 }
 // ---- Herramientas que Ren puede usar en la sala ----
@@ -1895,21 +1906,172 @@ for (let i = 0; i < 2; i++){
   ln.scale.z = 4; ctl.add(ln); ctl.userData.ln = ln;
   const dot = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), glowA); dot.visible = false; scene.add(dot); ctl.userData.dot = dot;
   ctl.addEventListener("connected", e => { ctl.userData.src = e.data; });
-  ctl.addEventListener("disconnected", () => { ctl.userData.src = null; });
-  ctl.addEventListener("selectstart", e => { aim(ctl); const o = ray.intersectObjects(live(), false)[0];
+  ctl.addEventListener("disconnected", () => { ctl.userData.src = null; ctl.userData.scroll = null; if (ctl.userData.draw){ saveSketch(); ctl.userData.draw = null; } });
+  ctl.addEventListener("selectstart", e => { const mano = !!e.data?.hand; if (mano && Manos.tocando(i)) return;
+    aim(ctl); const o = (mano && Manos.mira(i)) || ray.intersectObjects(live(), false)[0];
     if (o?.object === sketch && sketch.material.opacity === 1){ ctl.userData.draw = {last:strokeTo(o.uv, null)}; return; }
+    if (mano && o?.object.userData.pantalla){ ctl.userData.scroll = {o, y:null, total:0, mov:false}; return; }   // pellizcar y arrastrar desplaza; soltar sin mover es clic
     useHit = o || null; use(o?.object, e.data); });
-  ctl.addEventListener("selectend", () => { if (ctl.userData.draw){ saveSketch(); ctl.userData.draw = null; } });
+  ctl.addEventListener("selectend", () => { const sc = ctl.userData.scroll; ctl.userData.scroll = null; if (sc && !sc.mov && shown(sc.o.object)){ useHit = sc.o; use(sc.o.object, ctl.userData.src); }
+    if (ctl.userData.draw){ saveSketch(); ctl.userData.draw = null; } });
   ctl.addEventListener("squeezestart", () => { if (!REC.on) talk(); });     // mantén el grip para hablar con Ren
   ctl.addEventListener("squeezeend", () => { if (REC.on) talk(); });
   scene.add(ctl); scene.add(renderer.xr.getHand(i)); ctls.push(ctl);
 }
+// ================= Escala y altura a tu medida =================
+// Cada zona de paneles es un grupo con su ancla: se achica sobre su propio centro y se cuelga a la altura de tus ojos.
+// La cámara nunca se mueve; se acomoda el contenido al entrar a VR y con la tecla "Mi altura".
+const Escala = (() => {
+  const NIVELES = [.6, .7, .85, 1];
+  let tam = lsGet("tallerTam", .7), ojo = 1.6; if (!NIVELES.includes(tam)) tam = .7;
+  // miembros, ancla original [x, y, z], destino [x, z], altura: respecto a los ojos (o fija con fijo:true)
+  const zonas = [
+    {m:[logP, ...logBtns], a:[BX, 1.85, BZ], d:[-1.32, -1.0], y:-.08},
+    {m:[orb, renBox, ...renBtns], a:[1.45, 1.85, -1.45], d:[1.32, -1.0], y:-.08},
+    {m:[refLabel, ...refMeshes], a:[2.1, 1.55, 0], d:[1.8, 0], y:-.12},
+    {m:[bigRef], a:[1.15, 1.55, -.05], d:[1.15, -.05], y:-.08},
+    {m:[arenaLabel, bubble, tip, ...arenaBtns], a:[0, 1.6, 1.75], d:[0, 1.6], y:-.05},
+    {m:[galLabel], a:[-1.85, 1.95, .15], d:[-1.85, .15], y:-.05},
+    {m:[boardFrame, board, sketch, lastP, header, ...roomBtns], a:[0, 1.55, -1.555], d:[0, -1.5], y:-.1},
+    {m:[pendHead, ...pendRows], a:[-1.55, 1.5, -.1], d:[-1.45, -.1], y:-.12},
+    {m:[chartP, stepsP], a:[1.55, 1.5, -.1], d:[1.45, -.1], y:-.12},
+    {m:[rOrb, renRoom, ...rRenBtns], a:[1.05, 1.6, -1.2], d:[1.12, -1.05], y:-.08},
+    {m:[salidaLabel], a:[0, 2.15, 1.75], d:[0, 1.75], y:2.07, fijo:true},
+    {m:[pauseP, ...pauseBtns], a:[0, 1.45, -1.1], d:[0, -1.1], y:-.1}
+  ];
+  zonas.forEach(z => {
+    z.g = new THREE.Group(); z.m[0].parent.add(z.g);
+    z.m.forEach(o => { o.position.x -= z.a[0]; o.position.y -= z.a[1]; o.position.z -= z.a[2]; z.g.add(o); });
+    z.m.forEach(o => { if (o.userData.label) o.scale.setScalar(1.25); });   // los botones se achican menos: hay que atinarles con la mano
+    z.g.rotation.y = Math.atan2(-z.d[0], -z.d[1]) - Math.atan2(-z.a[0], -z.a[2]);   // sigue mirando hacia ti
+  });
+  function aplicar(){
+    zonas.forEach(z => { z.g.scale.setScalar(tam); z.g.position.set(z.d[0], z.fijo ? z.y*(.25 + .75*tam) : ojo + z.y, z.d[1]); });
+    portal.scale.setScalar(.25 + .75*tam); toast.scale.setScalar(tam); viewer.scale.setScalar(tam);
+    Escritorio.escalar(tam, ojo);
+  }
+  function medir(avisar){
+    const v = new THREE.Vector3(); (renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera).getWorldPosition(v);
+    ojo = Math.max(1.0, Math.min(1.8, v.y)); aplicar();
+    if (v.y > 1.9 || v.y < .8) flash("Tu piso está mal medido: ajústalo en los lentes.");
+    else if (avisar) flash("Listo: todo a tus ojos (" + v.y.toFixed(2) + " m).");
+  }
+  let espera = 0;
+  renderer.xr.addEventListener("sessionstart", () => { espera = performance.now() + 1500; });
+  renderer.xr.addEventListener("sessionend", () => { espera = 0; ojo = 1.6; aplicar(); });
+  aplicar();
+  return {medir, zonas, get tam(){ return tam; }, get ojo(){ return ojo; }, factorEsfera:() => .4 + .5*tam,
+    siguiente(){ tam = NIVELES[(NIVELES.indexOf(tam) + 1) % NIVELES.length]; lsSet("tallerTam", tam); aplicar(); },
+    actualizar(){ if (espera && performance.now() > espera){ espera = 0; medir(false); } }};
+})();
+
+// ================= Manos sin controles =================
+// Tres formas de usar el taller: apuntar y pellizcar (índice + pulgar), tocar con la yema del índice,
+// y mantener pulgar + dedo medio para hablar con Ren. Todo sale de las 25 articulaciones que da WebXR.
+const Manos = (() => {
+  const CADENAS = [["thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip"],
+    ...["index", "middle", "ring", "pinky"].map(d => ["metacarpal", "phalanx-proximal", "phalanx-intermediate", "phalanx-distal", "tip"].map(p => d + "-finger-" + p))];
+  const NUDOS = ["wrist", ...CADENAS.flat()], HUESOS = CADENAS.flatMap(c => c.map((n, k) => [k ? c[k - 1] : "wrist", n]));
+  const PINZA = new Set(["index-finger-tip", "thumb-tip"]);
+
+  // ---------- Guante: 2 llamadas de dibujo para las dos manos ----------
+  const malla = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.raycast = () => {}; m.visible = false; m.count = 0; scene.add(m); return m; };
+  const nudos = malla(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshLambertMaterial({color:0xffffff, emissive:0x0a3a36}), NUDOS.length*2);
+  const huesos = malla(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), new THREE.MeshLambertMaterial({color:0x1b4a50, emissive:0x08211f}), HUESOS.length*2);
+  const cNudo = new THREE.Color(0x2b8f88), cYema = new THREE.Color(0x33e6d6), cPinza = new THREE.Color(0xffb238);
+  const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), E = new THREE.Vector3(), D = new THREE.Vector3(), N = new THREE.Vector3(), ARR = new THREE.Vector3(0, 1, 0), Q0 = new THREE.Quaternion();
+  function dibujar(){
+    let a = 0, b = 0;
+    est.forEach(m => { if (!m.ok) return; const j = m.hand.joints, pinza = m.pinza < .02;
+      NUDOS.forEach(n => { const o = j[n]; if (!o) return; const r = (o.jointRadius || .008)*(n === "wrist" ? .8 : .92);
+        nudos.setMatrixAt(a, M.compose(o.position, Q0, E.setScalar(r))); nudos.setColorAt(a++, PINZA.has(n) && pinza ? cPinza : n.endsWith("tip") ? cYema : cNudo); });
+      HUESOS.forEach(([x, y]) => { const p = j[x], q = j[y]; if (!p || !q) return; D.subVectors(q.position, p.position); const l = D.length(); if (l < 1e-4) return;
+        const r = Math.min(p.jointRadius || .008, q.jointRadius || .008)*.8;
+        huesos.setMatrixAt(b++, M.compose(P.addVectors(p.position, q.position).multiplyScalar(.5), Q.setFromUnitVectors(ARR, D.divideScalar(l)), E.set(r, l, r))); }); });
+    nudos.count = a; huesos.count = b; nudos.visible = huesos.visible = a > 0;
+    if (a){ nudos.instanceMatrix.needsUpdate = huesos.instanceMatrix.needsUpdate = true; nudos.instanceColor.needsUpdate = true; }
+  }
+
+  // ---------- Estado por mano ----------
+  const est = ctls.map((ctl, i) => ({i, ctl, hand:renderer.xr.getHand(i), ok:false, pinza:1, previa:null, mira:null, toque:null, tToque:-1e9, trazo:null, medio:0, hablo:false, soltar:0}));
+  const rayo = new THREE.Raycaster();
+  const estirado = j => { const a = j["index-finger-phalanx-proximal"].position, b = j["index-finger-phalanx-intermediate"].position, c = j["index-finger-tip"].position;
+    return D.subVectors(b, a).normalize().dot(N.subVectors(c, b).normalize()) > .6; };
+
+  // ---------- Tocar con el índice ----------
+  function tocar(m, ahora){
+    const j = m.hand.joints, yema = j["index-finger-tip"].position;
+    if (m.trazo){   // dibujando en el pizarrón con el dedo
+      const g = sketch.geometry.parameters, l = sketch.worldToLocal(P.copy(yema));
+      if (shown(sketch) && l.z < .02 && l.z > -.15 && Math.abs(l.x) < g.width/2 && Math.abs(l.y) < g.height/2) m.trazo.last = strokeTo({x:l.x/g.width + .5, y:l.y/g.height + .5}, m.trazo.last);
+      else { saveSketch(); m.trazo = null; }
+      m.tToque = ahora; m.previa.copy(yema); return;
+    }
+    if (m.toque){   // hay que retirar el dedo 2.5 cm antes de volver a tocar
+      const lejos = P.subVectors(yema, m.toque.p).dot(m.toque.n) > .025, fuera = !shown(m.toque.o) && ahora - m.tToque > 800;
+      if ((lejos && ahora - m.tToque > 200) || fuera) m.toque = null;
+    } else if (m.previa && m.pinza > .03 && estirado(j)){
+      D.subVectors(yema, m.previa); const d = D.length();
+      if (d > 1e-4 && d < .3){
+        rayo.set(m.previa, D.divideScalar(d)); rayo.far = d + .006;
+        const h = rayo.intersectObjects(live(), false)[0];
+        if (h && N.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(D) < -.2){   // solo de frente
+          m.tToque = ahora;
+          if (h.object === sketch){ if (sketch.material.opacity === 1) m.trazo = {last:strokeTo(h.uv, null)}; }
+          else { m.toque = {o:h.object, p:h.point.clone(), n:N.clone()}; useHit = h; use(h.object, null); }
+        }
+      }
+    }
+    (m.previa ||= new THREE.Vector3()).copy(yema);
+  }
+
+  // ---------- Hablar con Ren: pulgar + dedo medio, mantenido ----------
+  function voz(m, dt, ahora){
+    let junto = false;
+    if (m.ok){ const j = m.hand.joints, d = j["thumb-tip"].position.distanceTo(j["middle-finger-tip"].position); junto = m.hablo ? d < .04 : d < .018 && m.pinza > .03 && !m.trazo; }
+    m.medio = junto ? m.medio + dt : 0;
+    if (!m.hablo && m.medio > .35 && !REC.on){ m.hablo = true; talk(); }
+    else if (m.hablo && !junto){ m.hablo = false; m.soltar = ahora + 8000; }
+    if (m.soltar){ if (REC.on){ m.soltar = 0; talk(); } else if (ahora > m.soltar) m.soltar = 0; }   // por si el micrófono tardó en abrir
+  }
+
+  function actualizar(dt){
+    const ahora = performance.now();
+    est.forEach(m => {
+      const j = m.hand.joints; m.ok = !!(m.ctl.userData.src?.hand && m.hand.visible && j["index-finger-tip"] && j["thumb-tip"] && j["middle-finger-tip"]);
+      if (m.ok){ m.pinza = j["index-finger-tip"].position.distanceTo(j["thumb-tip"].position); tocar(m, ahora); }
+      else { m.previa = m.toque = null; m.pinza = 1; if (m.trazo){ saveSketch(); m.trazo = null; } }
+      voz(m, dt, ahora);
+    });
+    dibujar();
+  }
+
+  // ---------- Avisos dentro del visor ----------
+  let avisado = false, relojes = [];
+  const luego = (ms, t) => relojes.push(setTimeout(() => flash(t), ms));
+  est.forEach(m => m.ctl.addEventListener("connected", e => { if (!e.data.hand || avisado) return; avisado = true;
+    luego(600, "Manos: apunta y junta índice con pulgar."); luego(9000, "Lo que alcances, tócalo con el índice."); luego(14000, "Habla con Ren: junta pulgar y dedo medio."); }));
+  renderer.xr.addEventListener("sessionstart", () => { avisado = false; relojes.push(setTimeout(() => { if (!renderer.xr.getSession()?.inputSources.length) flash("No veo tus manos: actívalas en los ajustes."); }, 9000)); });
+  renderer.xr.addEventListener("sessionend", () => { relojes.forEach(clearTimeout); relojes = []; est.forEach(m => { m.ok = false; m.hablo = false; m.soltar = 0; }); dibujar(); });
+
+  return {actualizar, est,
+    // al cerrar la pinza la mano se mueve: se usa lo último que apuntaba con la mano abierta
+    mirar(i, h){ const m = est[i]; if (m.ok && m.pinza > .035) m.mira = h ? {h, t:performance.now()} : null; },
+    mira(i){ const x = est[i].mira; return x && performance.now() - x.t < 300 && shown(x.h.object) ? x.h : null; },
+    tocando(i){ return performance.now() - est[i].tToque < 500; },
+    cierre(i){ const m = est[i]; return m.ok ? Math.max(.45, Math.min(1.3, m.pinza/.05)) : 1; }};
+})();
+
 function aim(ctl){ tmp.identity().extractRotation(ctl.matrixWorld); ray.ray.origin.setFromMatrixPosition(ctl.matrixWorld); ray.ray.direction.set(0, 0, -1).applyMatrix4(tmp); }
 function hover(){
   ctls.forEach((ctl, i) => {
     aim(ctl);
     if (ctl.userData.draw){ const d = ray.intersectObject(sketch, false)[0]; if (d){ ctl.userData.draw.last = strokeTo(d.uv, ctl.userData.draw.last); if (Math.random() < .3) Realismo.trazo(ctl.userData.src); } }
-    const h = ray.intersectObjects(live(), false)[0], o = h?.object || null;
+    const sc = ctl.userData.scroll;
+    if (sc){ const d = ray.intersectObject(sc.o.object, false)[0], s = sc.o.object.userData.pantalla;
+      if (d){ if (sc.y !== null){ const dy = d.uv.y - sc.y; sc.total += dy; if (Math.abs(sc.total) > .06 && Escritorio.desplazable(s)) sc.mov = true; if (sc.mov) Escritorio.arrastrar(s, dy); } sc.y = d.uv.y; } }
+    const h = ctl.visible && !Manos.tocando(i) ? ray.intersectObjects(live(), false)[0] : null, o = h?.object || null;
+    Manos.mirar(i, h); ctl.userData.ln.visible = !Manos.tocando(i); ctl.userData.dot.scale.setScalar(Manos.cierre(i));
     ctl.userData.ln.scale.z = h ? h.distance : 4; ctl.userData.dot.visible = !!h; if (h) ctl.userData.dot.position.copy(h.point);
     if (o !== hovered[i]){ const prev = hovered[i]; hovered[i] = o; if (o) Realismo.hover(ctl.userData.src); if (prev?.userData.label) drawBtn(prev); if (o?.userData.label) drawBtn(o, true); }
   });
@@ -1952,11 +2114,11 @@ renderer.setAnimationLoop(now => {
   if (confirmT > 0){ confirmT -= dt; if (confirmT <= 0) confirmIdx = -1; }
   if (flashT > 0){ flashT -= dt; if (flashT <= 0){ msg.textContent = ""; toast.visible = false; } }
   if (renderer.xr.isPresenting){
-    hover();
+    Escala.actualizar(); Manos.actualizar(dt); hover();
     if (toast.visible){ const xc = renderer.xr.getCamera(camera); xc.getWorldPosition(xrCam); xc.getWorldDirection(xrDir); xrDir.y = 0; xrDir.normalize();
       toast.position.set(xrCam.x + xrDir.x*1.3, xrCam.y - .35, xrCam.z + xrDir.z*1.3); toast.lookAt(xrCam.x, xrCam.y - .35, xrCam.z); }
   } else { yaw += (goalYaw - yaw)*Math.min(1, dt*(reduce ? 60 : 5)); camera.rotation.set(pitch, yaw, 0); }
-  if (!reduce){ orb.rotation.y += dt*.6; orb.position.y = 2.2 + Math.sin(now/700)*.025; client.rotation.y = Math.sin(now/2000)*.15; dglow.material.color.setHSL(.48, .75, .45 + Math.sin(now/900)*.08); }
+  if (!reduce){ orb.rotation.y += dt*.6; orb.position.y = .35 + Math.sin(now/700)*.025; client.rotation.y = Math.sin(now/2000)*.15; dglow.material.color.setHSL(.48, .75, .45 + Math.sin(now/900)*.08); }
   updateOrbs(dt, now); updateTR(dt); updateRoom(dt, now); Realismo.actualizar(dt, now); Escritorio.actualizar(dt);
   renderer.render(scene, camera);
 });
