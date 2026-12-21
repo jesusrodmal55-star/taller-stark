@@ -1435,7 +1435,7 @@ const Escritorio = (() => {
     const w = new THREE.Group(); w.add(m); w.add(correa); m.position.set(0, .0, .0);
     return {c, tex, m, w, fps:0, cuadros:0, t:0, grip:null};
   })();
-  for (let i = 0; i < 2; i++){
+  for (let i = 0; i < 4; i++){
     const grip = renderer.xr.getControllerGrip(i); scene.add(grip);
     const mano = renderer.xr.getHand(i), muneca = new THREE.Group(); muneca.visible = false; scene.add(muneca);   // sin control: el reloj va en la muñeca real
     grip.addEventListener("connected", e => { if (e.data.handedness !== "left") return;
@@ -1842,7 +1842,7 @@ function toggleSound(){
 function chime(f){ if (audio.on) Realismo.chime(f); }
 
 // ================= Redibujo =================
-function redraw(){ statics.forEach(f => f()); drawMission(); drawRen(); drawOrbs(); drawRoom(); drawSales(); drawLog(); syncLogBtns(); drawRefs(); drawBig(); Escritorio.dibujarTodo(); hits.forEach(h => { if (h.userData.label) drawBtn(h, h === hovered[0] || h === hovered[1]); }); save(); }
+function redraw(){ statics.forEach(f => f()); drawMission(); drawRen(); drawOrbs(); drawRoom(); drawSales(); drawLog(); syncLogBtns(); drawRefs(); drawBig(); Escritorio.dibujarTodo(); hits.forEach(h => { if (h.userData.label) drawBtn(h, hovered.includes(h)); }); save(); }
 let flashT = 0;
 function flash(t){ msg.textContent = t; flashT = 4; if (renderer.xr.isPresenting){ toast.visible = true; card(toast, {center:t.length > 46 ? t.slice(0, 44) + "…" : t, ts:26, edge:"#ffb238", noCorner:true}); } }
 const toast = plane(1.2, .14, 640); toast.visible = false; toast.renderOrder = 10;
@@ -1899,21 +1899,25 @@ let useHit = null;
 function pick(e){ ndc.set(e.clientX/innerWidth*2 - 1, -(e.clientY/innerHeight)*2 + 1); ray.setFromCamera(ndc, camera); useHit = ray.intersectObjects(live(), false)[0] || null; use(useHit?.object); }
 
 // ================= VR =================
-const tmp = new THREE.Matrix4(), hovered = [null, null], ctls = [];
-for (let i = 0; i < 2; i++){
+const tmp = new THREE.Matrix4(), hovered = [null, null, null, null], ctls = [];
+// 4 lugares: el visor puede anunciar las manos antes de retirar los controles, y con 2 three.js las descartaba para siempre
+for (let i = 0; i < 4; i++){
   const ctl = renderer.xr.getController(i);
   const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({color:0x33e6d6}));
   ln.scale.z = 4; ctl.add(ln); ctl.userData.ln = ln;
   const dot = new THREE.Mesh(new THREE.SphereGeometry(.012, 8, 6), glowA); dot.visible = false; scene.add(dot); ctl.userData.dot = dot;
   ctl.addEventListener("connected", e => { ctl.userData.src = e.data; });
-  ctl.addEventListener("disconnected", () => { ctl.userData.src = null; ctl.userData.scroll = null; if (ctl.userData.draw){ saveSketch(); ctl.userData.draw = null; } });
-  ctl.addEventListener("selectstart", e => { const mano = !!e.data?.hand; if (mano && Manos.tocando(i)) return;
+  ctl.addEventListener("disconnected", () => { ctl.userData.src = null; ctl.userData.scroll = null; ctl.userData.apretado = false; if (ctl.userData.draw){ saveSketch(); ctl.userData.draw = null; } });
+  // apretar/soltar: los llama el visor (select) o, si no avisa, la distancia entre los dedos (Manos)
+  ctl.userData.apretar = src => { const mano = !!src?.hand; if (ctl.userData.apretado) return; ctl.userData.apretado = true; if (mano) Manos.clic(i); if (mano && Manos.tocando(i)) return;
     aim(ctl); const o = (mano && Manos.mira(i)) || ray.intersectObjects(live(), false)[0];
     if (o?.object === sketch && sketch.material.opacity === 1){ ctl.userData.draw = {last:strokeTo(o.uv, null)}; return; }
     if (mano && o?.object.userData.pantalla){ ctl.userData.scroll = {o, y:null, total:0, mov:false}; return; }   // pellizcar y arrastrar desplaza; soltar sin mover es clic
-    useHit = o || null; use(o?.object, e.data); });
-  ctl.addEventListener("selectend", () => { const sc = ctl.userData.scroll; ctl.userData.scroll = null; if (sc && !sc.mov && shown(sc.o.object)){ useHit = sc.o; use(sc.o.object, ctl.userData.src); }
-    if (ctl.userData.draw){ saveSketch(); ctl.userData.draw = null; } });
+    useHit = o || null; use(o?.object, src); };
+  ctl.userData.soltar = () => { ctl.userData.apretado = false; const sc = ctl.userData.scroll; ctl.userData.scroll = null; if (sc && !sc.mov && shown(sc.o.object)){ useHit = sc.o; use(sc.o.object, ctl.userData.src); }
+    if (ctl.userData.draw){ saveSketch(); ctl.userData.draw = null; } };
+  ctl.addEventListener("selectstart", e => { if (e.data?.hand) Manos.avisoNativo(); ctl.userData.apretar(e.data); });
+  ctl.addEventListener("selectend", () => ctl.userData.soltar());
   ctl.addEventListener("squeezestart", () => { if (!REC.on) talk(); });     // mantén el grip para hablar con Ren
   ctl.addEventListener("squeezeend", () => { if (REC.on) talk(); });
   scene.add(ctl); scene.add(renderer.xr.getHand(i)); ctls.push(ctl);
@@ -1993,7 +1997,8 @@ const Manos = (() => {
   }
 
   // ---------- Estado por mano ----------
-  const est = ctls.map((ctl, i) => ({i, ctl, hand:renderer.xr.getHand(i), ok:false, pinza:1, previa:null, mira:null, toque:null, tToque:-1e9, trazo:null, medio:0, hablo:false, soltar:0}));
+  const est = ctls.map((ctl, i) => ({i, ctl, hand:renderer.xr.getHand(i), ok:false, pinza:1, previa:null, mira:null, toque:null, tToque:-1e9, trazo:null, medio:0, hablo:false, soltar:0, cerca:0, porDedos:false}));
+  let nativo = false, clics = 0;
   const rayo = new THREE.Raycaster();
   const estirado = j => { const a = j["index-finger-phalanx-proximal"].position, b = j["index-finger-phalanx-intermediate"].position, c = j["index-finger-tip"].position;
     return D.subVectors(b, a).normalize().dot(N.subVectors(c, b).normalize()) > .6; };
@@ -2018,7 +2023,7 @@ const Manos = (() => {
         if (h && N.copy(h.face.normal).transformDirection(h.object.matrixWorld).dot(D) < -.2){   // solo de frente
           m.tToque = ahora;
           if (h.object === sketch){ if (sketch.material.opacity === 1) m.trazo = {last:strokeTo(h.uv, null)}; }
-          else { m.toque = {o:h.object, p:h.point.clone(), n:N.clone()}; useHit = h; use(h.object, null); }
+          else { clics++; m.toque = {o:h.object, p:h.point.clone(), n:N.clone()}; useHit = h; use(h.object, null); }
         }
       }
     }
@@ -2035,15 +2040,57 @@ const Manos = (() => {
     if (m.soltar){ if (REC.on){ m.soltar = 0; talk(); } else if (ahora > m.soltar) m.soltar = 0; }   // por si el micrófono tardó en abrir
   }
 
+  // ---------- Pellizco por distancia, solo si el visor no manda sus propios avisos ----------
+  const palma = m => { const w = m.hand.joints.wrist; if (!w) return false; renderer.xr.getCamera(camera).getWorldPosition(P);   // palma hacia la cara = gesto del sistema
+    return N.set(0, -1, 0).applyQuaternion(w.quaternion).dot(P.sub(w.position).normalize()) > .5; };
+  function pellizco(m, dt){
+    const u = m.ctl.userData;
+    if (m.porDedos && (!m.ok || m.pinza > .032)){ m.porDedos = false; m.cerca = 0; if (u.apretado) u.soltar(); return; }
+    if (nativo || !m.ok || u.apretado || !m.ctl.visible) { m.cerca = 0; return; }
+    m.cerca = m.pinza < .016 && !palma(m) ? m.cerca + dt : 0;
+    if (m.cerca > .12){ m.porDedos = true; u.apretar(u.src); }
+  }
+
+  // ---------- Diagnóstico: aparece solo mientras las manos no responden ----------
+  const panel = plane(.52, .3, 768, true); panel.visible = false; panel.renderOrder = 998; panel.material.depthTest = false;
+  const D0 = {ini:0, oculto:false, visto:0, listo:0, prox:0, texto:"", yaw:null, resumen:""};
+  panel.userData.on = () => { D0.oculto = true; panel.visible = false; }; hits.push(panel);
+  function leer(){
+    const ses = renderer.xr.getSession(), f = ses?.enabledFeatures, src = [...(ses?.inputSources || [])], manos = src.filter(s => s.hand), ok = est.filter(m => m.ok);
+    const permiso = f ? f.includes("hand-tracking") : null, lado = s => ({left:"izq.", right:"der."}[s.handedness] || "?");
+    const dedos = est.reduce((n, m) => n + (m.ctl.userData.src?.hand ? Object.values(m.hand.joints).filter(j => j.visible).length : 0), 0);
+    let c, t, a;
+    if (clics) [c, t, a] = ["F", "¡Tus manos funcionan!", "Pellizca para elegir, o toca con el índice."];
+    else if (ok.length && dedos) [c, t, a] = ["E", "Ya veo tus manos. Pellizca una vez.", "Junta índice y pulgar. Van a " + (Math.min(...ok.map(m => m.pinza))*100).toFixed(1) + " cm."];
+    else if (manos.length) [c, t, a] = ["D", "El visor ve manos, pero no los dedos.", "Ponlas frente a ti, con más luz."];
+    else if (permiso === false) [c, t, a] = ["A", "Los lentes no dieron permiso de manos.", "Actívalo en Ajustes y vuelve a entrar."];
+    else if (src.length) [c, t, a] = ["B", "El visor sigue usando los controles.", "Déjalos quietos en la mesa y levanta las manos, o golpéalos entre sí 2 veces."];
+    else [c, t, a] = ["C", "El visor no ve manos ni controles.", "Levanta las manos frente a ti, con luz."];
+    const datos = "Permiso: " + (permiso === null ? "no dice" : permiso ? "sí" : "no") + " · Entradas: " + (src.map(s => (s.hand ? "mano " : "control ") + lado(s)).join(", ") || "ninguna") + " · Dedos: " + dedos + "/50";
+    return {c, t, a, datos};
+  }
+  function diagnostico(ahora){
+    if (!D0.ini || D0.oculto || ahora - D0.ini < 4000) return;
+    if (ahora > D0.prox){ D0.prox = ahora + 300; const d = leer(), s = d.c + d.t + d.a + d.datos;
+      D0.resumen = "Manos, código " + d.c + ": " + d.t + " " + d.datos + (nativo ? " · select" : "") + " · v5";
+      if (d.c === "F" && !D0.listo) D0.listo = ahora;
+      if (D0.listo && ahora - D0.listo > 3000){ panel.visible = false; D0.oculto = true; return; }
+      if (s !== D0.texto){ D0.texto = s; card(panel, {head:"Manos · código " + d.c + " · v5", title:d.t, ts:34, lines:["!" + d.a, d.datos], ls:23, edge:d.c === "F" || d.c === "E" ? "#33e6d6" : "#ffb238", headInk:"#ffb238"}); }
+      panel.visible = true; }
+    const cam = renderer.xr.getCamera(camera); cam.getWorldPosition(P); cam.getWorldDirection(N); const y = Math.atan2(N.x, N.z);   // te sigue solo si volteas mucho
+    if (D0.yaw === null || Math.abs(Math.atan2(Math.sin(y - D0.yaw), Math.cos(y - D0.yaw))) > .6) D0.yaw = y;
+    panel.position.set(P.x + Math.sin(D0.yaw)*.72, P.y - .06, P.z + Math.cos(D0.yaw)*.72); panel.lookAt(P.x, P.y - .06, P.z);
+  }
+
   function actualizar(dt){
     const ahora = performance.now();
     est.forEach(m => {
       const j = m.hand.joints; m.ok = !!(m.ctl.userData.src?.hand && m.hand.visible && j["index-finger-tip"] && j["thumb-tip"] && j["middle-finger-tip"]);
       if (m.ok){ m.pinza = j["index-finger-tip"].position.distanceTo(j["thumb-tip"].position); tocar(m, ahora); }
       else { m.previa = m.toque = null; m.pinza = 1; if (m.trazo){ saveSketch(); m.trazo = null; } }
-      voz(m, dt, ahora);
+      pellizco(m, dt); voz(m, dt, ahora);
     });
-    dibujar();
+    dibujar(); diagnostico(ahora);
   }
 
   // ---------- Avisos dentro del visor ----------
@@ -2051,10 +2098,11 @@ const Manos = (() => {
   const luego = (ms, t) => relojes.push(setTimeout(() => flash(t), ms));
   est.forEach(m => m.ctl.addEventListener("connected", e => { if (!e.data.hand || avisado) return; avisado = true;
     luego(600, "Manos: apunta y junta índice con pulgar."); luego(9000, "Lo que alcances, tócalo con el índice."); luego(14000, "Habla con Ren: junta pulgar y dedo medio."); }));
-  renderer.xr.addEventListener("sessionstart", () => { avisado = false; relojes.push(setTimeout(() => { if (!renderer.xr.getSession()?.inputSources.length) flash("No veo tus manos: actívalas en los ajustes."); }, 9000)); });
-  renderer.xr.addEventListener("sessionend", () => { relojes.forEach(clearTimeout); relojes = []; est.forEach(m => { m.ok = false; m.hablo = false; m.soltar = 0; }); dibujar(); });
+  renderer.xr.addEventListener("sessionstart", () => { avisado = false; nativo = false; clics = 0; Object.assign(D0, {ini:performance.now(), oculto:false, listo:0, prox:0, texto:"", yaw:null, resumen:""}); });
+  renderer.xr.addEventListener("sessionend", () => { relojes.forEach(clearTimeout); relojes = []; est.forEach(m => { m.ok = false; m.hablo = false; m.soltar = 0; m.porDedos = false; }); dibujar();
+    D0.ini = 0; panel.visible = false; if (D0.resumen){ lsSet("tallerManosDiag", D0.resumen); setTimeout(() => { flashT = 0; msg.textContent = D0.resumen; }, 300); } });
 
-  return {actualizar, est,
+  return {actualizar, est, panel, leer, clic(){ clics++; }, avisoNativo(){ nativo = true; }, get nativo(){ return nativo; },
     // al cerrar la pinza la mano se mueve: se usa lo último que apuntaba con la mano abierta
     mirar(i, h){ const m = est[i]; if (m.ok && m.pinza > .035) m.mira = h ? {h, t:performance.now()} : null; },
     mira(i){ const x = est[i].mira; return x && performance.now() - x.t < 300 && shown(x.h.object) ? x.h : null; },
@@ -2077,18 +2125,22 @@ function hover(){
   });
 }
 if (navigator.xr?.isSessionSupported){
-  navigator.xr.isSessionSupported("immersive-vr").then(ok => { vrBtn.disabled = !ok; msg.textContent = ok ? "VR disponible: ponte el visor y pulsa Entrar a VR." : "Sin VR en este navegador. Ábrelo desde el navegador de tus Quest."; })
+  navigator.xr.isSessionSupported("immersive-vr").then(ok => { vrBtn.disabled = !ok; msg.textContent = ok ? "Versión 5 · VR disponible: ponte el visor y pulsa Entrar a VR." : "Sin VR en este navegador. Ábrelo desde el navegador de tus Quest."; })
     .catch(() => { msg.textContent = "VR bloqueada aquí. Abre la página en su propia pestaña dentro de los Quest."; });
 } else msg.textContent = "Este navegador no tiene WebXR. Para VR, ábrelo desde el navegador de tus Quest.";
-let session = null;
+let session = null, sinManos = false;
 vrBtn.onclick = async () => {
   if (session){ session.end(); return; }
   try {
-    session = await navigator.xr.requestSession("immersive-vr", {optionalFeatures:["local-floor", "hand-tracking"]});
+    // primero se exigen las manos: si el visor las niega lo sabemos aquí, en vez de entrar sin ellas y sin aviso
+    if (!sinManos) try { session = await navigator.xr.requestSession("immersive-vr", {requiredFeatures:["hand-tracking"], optionalFeatures:["local-floor"]}); }
+      catch (err) { if (err.name !== "NotSupportedError") throw err; sinManos = true; }
+    if (!session) try { session = await navigator.xr.requestSession("immersive-vr", {optionalFeatures:["local-floor", "hand-tracking"]}); }
+      catch (err) { if (err.name !== "SecurityError") throw err; msg.textContent = "Los lentes no dan permiso de manos. Actívalas en Ajustes, o toca otra vez para entrar con controles."; return; }
     renderer.xr.setReferenceSpaceType("local-floor"); await renderer.xr.setSession(session);
     const bl = session.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1;   // más fps en Quest 2
     sessStart = performance.now(); vrBtn.textContent = "Salir de VR";
-    session.addEventListener("end", () => { session = null; vrBtn.textContent = "Entrar a VR"; toast.visible = false; hovered[0] = hovered[1] = null; redraw(); });
+    session.addEventListener("end", () => { session = null; vrBtn.textContent = "Entrar a VR"; toast.visible = false; hovered.fill(null); redraw(); });
   } catch (err) { msg.textContent = "No se pudo abrir VR aquí (" + err.name + "). Prueba en su propia pestaña."; }
 };
 addEventListener("resize", () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
